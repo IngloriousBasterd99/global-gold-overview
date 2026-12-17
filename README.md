@@ -1,8 +1,8 @@
-# Global Gold: Tokenized Physical Gold System
+# Open Metals: Tokenized Physical Precious Metals System
 
 ## Overview
 
-Global Gold is a permissioned blockchain protocol for tokenizing physical gold holdings across multiple professional vaults. The system implements a sophisticated multi-vault architecture where each vault operates its own branded NFT collection, manages encrypted inventory records, and coordinates conditional claims requiring off-chain title transfer approval.
+Open Metals is a permissioned blockchain protocol for tokenizing physical precious metals holdings across multiple professional vaults. The system implements a sophisticated multi-vault architecture where each vault operates its own branded NFT collection, manages encrypted inventory records, and coordinates conditional claims requiring off-chain title transfer approval.
 
 **Key Architectural Features:**
 - **Multi-Vault Factory Pattern**: Each vault gets dedicated NFT collection (e.g., "Brinks Gold Bars", "Loomis Gold Bars")
