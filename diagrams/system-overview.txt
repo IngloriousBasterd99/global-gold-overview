@@ -1,0 +1,333 @@
+# System Overview Diagram (Placeholder)
+
+This document describes what a visual system diagram would illustrate for the Global Gold v1.5 multi-vault, privacy-preserving, conditionally-claimable tokenization system. No actual image is included to maintain the code-free repository policy.
+
+## Diagram Components
+
+### Layer 1: External World (Multiple Independent Vaults)
+
+- **Physical Vault Network** (multiple vault facility icons)
+  - Vault A: Brinks London (allocated gold bars)
+  - Vault B: Loomis Singapore (allocated gold bars)
+  - Vault C: Malca-Amit Zurich (allocated gold bars)
+  - Vault D: Brinks New York (allocated gold bars)
+  - Each provides: Insurance, physical security, independent audits
+  - Each operates: Independent business hours, different time zones
+  
+- **Users** (multiple user icons with wallet symbols)
+  - Hold NFTs in wallets (self-custody or custodial)
+  - Own beneficial ownership (instant on-chain transfer)
+  - Request title transfer for physical custody (vault-approved, off-chain coordination)
+  - Transfer NFTs peer-to-peer (within compliance rules)
+
+- **Regulators & Auditors** (government building + auditor icons)
+  - Monitor compliance (public blockchain data)
+  - Access encrypted inventory via PRE re-encryption keys (auditor role)
+  - Receive reconciliation reports (on-chain + off-chain correlation)
+  - Issue legal orders (e.g., freeze addresses)
+
+### Layer 2: Off-Chain Services
+
+- **Compliance Service** (server icon)
+  - KYC/AML verification (identity checks, sanctions screening)
+  - Updates `GlobalGoldCompliance` registry (Guardian-submitted)
+  - Updates per-vault `VaultClientRegistry` (vault-submitted)
+  - Connects to: Guardian, Blockchain
+
+- **Vault Interfaces** (multiple API icons, one per vault)
+  - **Per-vault operations**:
+    - Generates PRE encryption keys for untokenized inventory
+    - Encrypts bar records (serial, weight, refiner, purity)
+    - Submits encrypted records to `VaultInventoryRecord` (Tier 0)
+    - Confirms bar allocations for tokenization
+    - Approves title transfers via `TrustSPV`
+    - Processes physical redemptions (shipping, pickup, conversion)
+    - Manages vault-specific fees (separate from protocol fees)
+  - Connects to: Physical Vaults, Guardian, TrustSPV, Blockchain
+
+- **PRE Key Management Service** (cryptographic key icon)
+  - Handles vault encryption keys (master keys)
+  - Generates re-encryption keys for auditors (temporary access)
+  - Manages key rotation (re-encrypt existing records)
+  - Connects to: Vaults, Auditors
+
+- **Guardian Coordination Service** (dashboard icon with multiple guardian addresses)
+  - Aggregates pending actions across 12+ contracts
+  - Notifies guardian address controllers (email, SMS)
+  - Tracks approval status (3-of-5 for most actions, 4-of-5 for upgrades)
+  - Connects to: Guardian Addresses, Blockchain
+
+- **Monitoring System** (dashboard icon)
+  - Indexes events from 12+ contracts
+  - Tracks inventory (Tier 0 encrypted + Tier 1 NFTs + Tier 2 redeemed)
+  - Reconciles on-chain vs. physical audits (requires PRE decryption keys)
+  - Detects anomalies (unusual tokenizations, approval patterns)
+  - Connects to: Blockchain, Alert System, PRE Key Service
+
+### Layer 3: Blockchain (Base L2 / Arbitrum)
+
+#### Core Infrastructure Contracts
+- **GlobalGoldCompliance** (guardian-protected)
+  - Protocol-wide KYC/AML registry
+  - Checked by all token transfers
+  - Connects to: All Token Contracts
+
+- **GlobalGoldEmergencyPause** (guardian-protected)
+  - Protocol-wide circuit breaker
+  - 2-of-5 guardians for emergency pause
+  - 3-of-5 guardians for time-locked unpause
+  - Connects to: All Contracts
+
+#### Registry Contracts
+- **AssetTypeRegistry** (guardian-protected)
+  - Defines gold types (99.99%, 99.9%, coins)
+  - Connects to: Token Contracts
+
+- **VaultRegistry** (guardian-protected)
+  - Multi-vault registration
+  - Factory logic for per-vault NFT collection deployment
+  - 4-of-5 guardians for vault registration
+  - Connects to: Factory, VaultInventoryRecord, TrustSPV
+
+- **VaultClientRegistry** (guardian-protected)
+  - Per-vault client relationships
+  - Delinquency tracking
+  - Checked during tokenization/redemption
+  - Connects to: Token Contracts
+
+- **VaultInventoryRecord** (guardian-protected)
+  - Per-vault two-tier inventory:
+    - **Tier 0 (Untokenized)**: Encrypted bar records (PRE-protected)
+    - **Tier 1 (Tokenized)**: Public NFT metadata
+    - **Tier 2 (Redeemed)**: Burned NFTs (delivered)
+  - Enforces sequential transitions (0→1→2)
+  - Connects to: Token Contracts, TrustSPV
+
+- **ProtocolFeeRegistry** (guardian-protected)
+  - Protocol-level fee rates (Guardian-controlled)
+  - Separate from vault fees (vault-controlled)
+  - Connects to: Token Contracts
+
+#### Token Contracts (Factory Pattern)
+- **GlobalGoldGoldBar Factory** (guardian-protected)
+  - Deploys per-vault ERC-721 collections
+  - Each vault gets dedicated NFT contract:
+    - "Brinks Gold Bars" (BRINKS-AU)
+    - "Loomis Gold Bars" (LOOMIS-AU)
+    - "Malca-Amit Gold Bars" (MALCA-AU)
+    - "Brinks NY Gold Bars" (BRINKS-NY-AU)
+  - Each collection has independent:
+    - Branding (name, symbol, base URI)
+    - Vault operator address
+    - Fee structure
+  - Connects to: VaultRegistry, VaultInventoryRecord, TrustSPV
+
+- **GlobalGoldUSG** (guardian-protected)
+  - ERC-20 fractional gold token (future use)
+  - Compliance-gated transfers
+  - Connects to: GlobalGoldCompliance, AllocationManager
+
+- **AllocationManager** (guardian-protected)
+  - Vesting and allocation logic
+  - Connects to: GlobalGoldUSG
+
+- **TransferLogger**
+  - Audit trail for all transfers across all collections
+
+#### Trust/SPV Layer
+- **TrustSPV** (guardian-protected)
+  - Separates beneficial ownership (NFT) from legal title (vault custody)
+  - Records vault title transfer approvals
+  - Requires vault approval before NFT burn (redemption)
+  - Connects to: Per-Vault NFT Collections, VaultRegistry
+
+#### Guardian Addresses (5 addresses, M-of-N approval)
+- Built into all contracts via inheritance (not external multisig)
+- Action-specific thresholds:
+  - Minting/burning/tokenization: **3-of-5**
+  - Upgrades/vault registration: **4-of-5**
+  - Emergency pause: **2-of-5**
+  - Emergency unpause: **3-of-5** (time-locked)
+- Geographic/organizational distribution (prevents collusion)
+- All approval state stored in each contract (transparent)
+
+#### Proxy Pattern (UUPS)
+- All major contracts use UUPS upgradeable proxy
+- 4-of-5 guardians + 48-hour time-lock for upgrades
+- 24-hour time-lock for emergency upgrades
+
+### Layer 4: Settlement Layer
+- **Ethereum Mainnet** (Ethereum logo)
+  - L1 checkpoint finality for Base L2/Arbitrum
+  - State roots posted periodically
+  - 7-day challenge period (optimistic rollup)
+  - Irreversible settlement after L1 finalization
+  - Connects to: Base L2 / Arbitrum sequencer
+
+## Data Flows
+
+### Tokenization Flow (Untokenized → NFT)
+
+**Phase 1: Untokenized Inventory (Private)**
+1. Vault A → Physical Vault A (acquires 400oz gold bar, serial BRK-001)
+2. Vault A → PRE Key Service (generates encryption keys)
+3. Vault A → PRE Key Service (encrypts bar record: serial, weight, refiner, purity)
+4. Vault A → VaultInventoryRecord (submits encrypted record on-chain, Tier 0 Untokenized)
+5. VaultInventoryRecord → Blockchain (stores encrypted record, on-chain but unreadable)
+
+**Phase 2: User Allocation Request**
+6. User → Vault A (KYC submission, payment for bar)
+7. Vault A → Compliance Service (user verification)
+8. Compliance Service → GlobalGoldCompliance (add user address, Guardian-submitted)
+9. Vault A → VaultClientRegistry (add user as vault client, vault-submitted)
+
+**Phase 3: Tokenization (Guardian-Approved)**
+10. Vault A operator → Guardian (propose tokenization: vault collection, user address, encrypted record ID, NFT metadata)
+11. Guardian addresses → Token Contract (3 of 5 submit approvals)
+12. Token Contract → NFT minted (when threshold met):
+    - Mint NFT in "Brinks Gold Bars" collection (tokenId #42)
+    - VaultInventoryRecord updates (Tier 0 → Tier 1)
+    - Bar metadata becomes public (serial BRK-001, 12441.4g, Perth Mint, 99.99%)
+    - Protocol fee collected (0.1%, Guardian-controlled)
+    - Vault fee collected (0.5% annual, vault-controlled)
+13. User → Wallet (receives NFT, beneficial ownership)
+
+**Phase 4: Checkpoint Finality**
+14. Base L2 → Ethereum Mainnet (state root posted)
+15. Ethereum Mainnet → Finalized (7-day challenge period, then irreversible)
+
+### Transfer Flow (Beneficial Ownership)
+1. User A → Per-Vault NFT Contract (transfer transaction)
+2. NFT Contract → GlobalGoldCompliance (check both addresses whitelisted)
+3. NFT Contract → VaultClientRegistry (check both addresses are vault clients)
+4. NFT Contract → GlobalGoldEmergencyPause (check not paused)
+5. NFT Contract → User B wallet (NFT transfer, beneficial ownership changes)
+6. NFT Contract → TransferLogger (event emission)
+7. NFT Contract → Monitoring System (event indexing)
+
+**Note**: Beneficial ownership changes instantly on-chain, but legal title remains with vault until `TrustSPV` approval.
+
+### Redemption Flow (NFT → Physical Custody)
+
+**Phase 1: Title Transfer Request**
+1. User → UI (redemption request, specifies NFT tokenId, physical delivery address)
+2. User → TrustSPV (submit title transfer request on-chain)
+3. TrustSPV → Event (title transfer request recorded)
+
+**Phase 2: Vault Title Approval**
+4. Vault A → Off-chain review (KYC/AML, insurance, shipping coordination)
+5. Vault A operator → TrustSPV (approve title transfer on-chain)
+6. TrustSPV → Event (title transfer approved)
+
+**Phase 3: NFT Burn (Guardian-Approved)**
+7. Guardian → Token Contract (propose burn: vault collection, tokenId, reference TrustSPV approval)
+8. Token Contract → TrustSPV (verify title approved for this tokenId)
+9. Guardian addresses → Token Contract (3 of 5 submit approvals)
+10. Token Contract → NFT burned (when threshold met):
+    - Burn NFT from "Brinks Gold Bars" collection
+    - VaultInventoryRecord updates (Tier 1 → Tier 2 Redeemed)
+    - TrustSPV marks title as transferred
+11. Token Contract → Monitoring System (burn event emission)
+
+**Phase 4: Physical Delivery**
+12. Vault A → Monitoring System (detects burn event)
+13. Vault A → Physical Vault A (initiate shipping or pickup)
+14. Physical Vault A → User (delivers bar BRK-001, 400oz)
+
+**Critical Sequence**: Title transfer approval (Step 5) **must** precede burn approval (Step 9). If vault refuses title transfer, NFT remains (user keeps beneficial ownership but no physical custody).
+
+### Audit/Reconciliation Flow
+
+**Public Auditability** (no special access):
+1. Auditor → Blockchain (query all per-vault NFT supply, Tier 1 Tokenized)
+2. Auditor → Blockchain (query all Tier 2 Redeemed count)
+3. Auditor → Blockchain (query Guardian approval patterns)
+4. Auditor → Blockchain (query protocol fee collection)
+
+**Private Auditability** (requires PRE re-encryption keys):
+5. Auditor → Vault A (request re-encryption key for untokenized inventory)
+6. Vault A → PRE Key Service (generate temporary re-encryption key for auditor)
+7. PRE Key Service → Auditor (provide re-encryption key, time-limited)
+8. Auditor → VaultInventoryRecord (retrieve encrypted Tier 0 records)
+9. Auditor → PRE Key Service (decrypt using re-encryption key)
+10. Auditor → Decrypted records (verify Tier 0 + Tier 1 + Tier 2 = Physical vault audit)
+
+**Reconciliation**:
+- **On-chain**: Tier 0 (encrypted count) + Tier 1 (NFT count) + Tier 2 (redeemed count)
+- **Off-chain**: Physical vault audit (bar count, weights, serial numbers)
+- **Match**: On-chain totals should equal physical audit (within tolerance)
+
+## Trust Boundaries (color-coded in actual diagram)
+
+### Red Zone (High Trust - Must Be Honest)
+- **Guardian Address Controllers** (M-of-N collusion risk, geographic/organizational distribution)
+- **Physical Vaults** (must hold gold, honor title transfers, not insolvent)
+- **Vault Operators** (submit accurate encrypted inventory, approve title transfers honestly)
+- **Compliance Service** (accurate KYC/AML verification)
+
+### Yellow Zone (Moderate Trust - External Dependencies)
+- **Base L2 / Arbitrum Sequencer** (transaction ordering, soft finality)
+- **PRE Key Management Service** (secure encryption keys, proper re-encryption key distribution)
+- **Monitoring System** (accurate event indexing)
+- **Custodian Interfaces** (accurate vault coordination)
+
+### Green Zone (Minimized Trust - Cryptographically Enforced)
+- **Smart Contracts** (code is law, audited, formally verified where feasible)
+- **Ethereum L1 Checkpoints** (consensus-backed finality)
+- **On-chain Approval State** (transparent Guardian approvals)
+- **Public Blockchain Data** (Tier 1 NFTs, events, all transparent)
+
+### Privacy Boundary (Cryptographically Protected)
+- **Tier 0 Untokenized Inventory** (encrypted on-chain, requires PRE decryption keys)
+- Protects: Competitive intelligence, pre-tokenization bar details
+- Does not protect: Tokenized NFTs (Tier 1, fully public)
+
+### Conditional Claims Boundary (Legal + Technical)
+- **Beneficial ownership** (on-chain, instant transfer, cryptographically enforced)
+- **Legal title** (off-chain, vault-approved, custody agreements enforced via legal system)
+- **TrustSPV** mediates between these two layers
+
+## Failure Domain Indicators
+
+### Lightning Bolt Icons (Points of Potential Failure)
+- **Guardian address compromise** (M of N, requires 3-of-5 for minting, 4-of-5 for upgrades)
+- **Vault insolvency** (multiple vaults diversify risk, but each is a failure point)
+- **Vault title transfer denial** (user has NFT but vault refuses physical custody)
+- **PRE key compromise** (attacker decrypts untokenized inventory)
+- **Base L2 / Arbitrum sequencer failure** (halts transactions, but L1 checkpoints provide recovery)
+- **Contract exploit** (bug in any of 12+ contracts)
+- **Cross-contract reentrancy** (complex multi-contract calls)
+
+### Shield Icons (Mitigation Mechanisms)
+- **Emergency pause** (2-of-5 guardians, instant halt across all contracts)
+- **Time-locked upgrades** (48-hour delay, community review, 4-of-5 guardians)
+- **L1 checkpoint finality** (state secured by Ethereum mainnet after 7-day challenge period)
+- **M-of-N approval requirement** (geographic/organizational distribution, 3-of-5 or 4-of-5 depending on action)
+- **Multi-vault diversification** (vault insolvency affects only per-vault NFT collection)
+- **PRE re-encryption keys** (auditors get temporary access without vault exposing master keys)
+- **TrustSPV title approval requirement** (prevents NFT burn without vault custody handover)
+- **Insurance** (vaults provide theft/loss insurance for physical custody)
+
+## Visual Style
+
+- Clean, technical schematic (not marketing style)
+- Boxes for components, arrows for data flow
+- Color coding for trust levels:
+  - **Red**: High trust (guardians, vaults, compliance)
+  - **Yellow**: Moderate trust (external services, L2 infrastructure)
+  - **Green**: Minimized trust (blockchain, smart contracts)
+  - **Blue**: Privacy layer (PRE-encrypted data)
+  - **Purple**: Conditional claims (beneficial vs. title ownership)
+- Annotations for key properties:
+  - Latency (guardian approvals: ~36 hours, vault title approval: ~48-72 hours)
+  - Finality (L2 soft: ~2 seconds, L1 checkpoint: ~7 days)
+  - Security (M-of-N thresholds, encryption strength)
+  - Fees (protocol vs. vault, percentage rates)
+- Minimal decoration, maximum information density
+- Emphasize multi-vault architecture (4+ independent vault facilities with separate NFT collections)
+- Show PRE privacy flow (encrypted Tier 0 → public Tier 1)
+- Show conditional claims flow (beneficial ownership ≠ legal title, TrustSPV mediates)
+
+---
+
+*This description can be used to generate a diagram using tools like draw.io, Lucidchart, Mermaid, or D2. The actual visual representation is not included in this repository to maintain the code-free documentation policy.*
